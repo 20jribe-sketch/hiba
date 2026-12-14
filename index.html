@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Heba LLM — An arXiv-style academic research workspace and multi-document synthesis assistant powered by Gemini 2.5 Flash.">
+    <title>Heba LLM — Research Paper Archive & Synthesis</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Newsreader (Editorial Serif), Inter (UI), JetBrains Mono (Archive Metadata) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Marked for Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- PDF.js for client-side text extraction from uploaded research PDFs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <script>
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['"Newsreader"', 'Georgia', 'serif'],
+                        sans: ['"Inter"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        parchment: {
+                            50: '#FDFCFA',
+                            100: '#F9F7F1',
+                            200: '#F2EFE6',
+                            300: '#E5E0D3',
+                            400: '#D1C9B8',
+                        },
+                        ink: {
+                            900: '#18181B',
+                            800: '#27272A',
+                            600: '#52525B',
+                            400: '#A1A1AA',
+                        },
+                        arxiv: {
+                            red: '#B31B1B',
+                            darkred: '#8C1313',
+                            tint: '#FDF2F2',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body {
+            background-color: #F9F7F1;
+            color: #18181B;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        .paper-texture {
+            background-image: radial-gradient(rgba(24, 24, 27, 0.04) 1px, transparent 0);
+            background-size: 20px 20px;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F2EFE6;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D1C9B8;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #B31B1B;
+        }
+        .prose-archive p {
+            margin-bottom: 0.75rem;
+            line-height: 1.65;
+        }
+        .prose-archive h1, .prose-archive h2, .prose-archive h3 {
+            font-family: 'Newsreader', serif;
+            font-weight: 700;
+            color: #18181B;
+            margin-top: 1rem;
+            margin-bottom: 0.4rem;
+        }
+        .prose-archive ul, .prose-archive ol {
+            padding-left: 1.25rem;
+            margin-bottom: 0.75rem;
+            list-style-type: disc;
+        }
+        .prose-archive li {
+            margin-bottom: 0.3rem;
+            line-height: 1.55;
+        }
+        .prose-archive code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8em;
+            background-color: #F2EFE6;
+            padding: 0.12rem 0.35rem;
+            border-radius: 4px;
+            color: #B31B1B;
+        }
+        .citation-pill {
+            display: inline-flex;
+            align-items: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            background-color: #FDF2F2;
+            color: #B31B1B;
+            border: 1px solid rgba(179, 27, 27, 0.3);
+            border-radius: 4px;
+            padding: 0 5px;
+            margin: 0 2px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .citation-pill:hover {
+            background-color: #B31B1B;
+            color: #FFFFFF;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col selection:bg-arxiv-red selection:text-white">
+
+    <!-- Top Archive Masthead -->
+    <header class="bg-parchment-50 border-b border-parchment-300 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+        <div class="flex items-center gap-3">
+            <!-- Archive Crest / Logo -->
+            <div class="w-9 h-9 rounded bg-arxiv-red text-parchment-50 flex items-center justify-center font-serif font-bold text-xl shadow-sm border border-arxiv-darkred shrink-0">
+                H
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-serif text-xl font-bold tracking-tight text-ink-900 leading-none">
+                        Heba LLM
+                    </h1>
+                    <span class="font-mono text-[11px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-parchment-200 text-arxiv-red border border-parchment-300 font-medium">
+                        arXiv-style
+                    </span>
+                </div>
+                <p class="font-mono text-[11px] text-ink-600 mt-0.5 hidden xl:block">
+                    MODEL: <span class="text-ink-900 font-medium">gemini-2.5-flash</span> • INDEXED: <span id="header-paper-count">3</span> PAPERS
+                </p>
+            </div>
+        </div>
+
+        <!-- Mobile / Tablet 3-Pane Switcher -->
+        <div class="flex lg:hidden bg-parchment-200 p-1 rounded border border-parchment-300 text-xs font-mono order-3 sm:order-2 w-full sm:w-auto justify-center">
+            <button onclick="switchMobileTab('sources')" id="tab-btn-sources" class="flex-1 sm:flex-initial px-2.5 py-1 rounded bg-parchment-50 text-arxiv-red font-semibold shadow-sm cursor-pointer">
+                1. Papers
+            </button>
+            <button onclick="switchMobileTab('viewer')" id="tab-btn-viewer" class="flex-1 sm:flex-initial px-2.5 py-1 rounded text-ink-600 cursor-pointer">
+                2. PDF Viewer
+            </button>
+            <button onclick="switchMobileTab('chat')" id="tab-btn-chat" class="flex-1 sm:flex-initial px-2.5 py-1 rounded text-ink-600 cursor-pointer">
+                3. Chat
+            </button>
+        </div>
+
+        <!-- Top Right: Gemini API Key Input & Green Connection Indicator Button -->
+        <div class="flex items-center gap-2 order-2 sm:order-3 ml-auto sm:ml-0">
+            <div class="flex items-center bg-parchment-100 border border-parchment-300 focus-within:border-arxiv-red rounded px-2 py-1 shadow-2xs">
+                <i data-lucide="key-round" class="w-3.5 h-3.5 text-ink-600 mr-1.5 shrink-0"></i>
+                <input type="password" id="gemini-api-key-input" oninput="handleApiKeyInput()"
+                    placeholder="Paste Gemini API Key (AIza... or AQ.Ab...)..."
+                    class="bg-transparent text-xs font-mono text-ink-900 placeholder:text-ink-400 focus:outline-none w-36 sm:w-48 md:w-56">
+                <button type="button" onclick="toggleApiKeyVisibility()" title="Show / Hide API Key" class="text-ink-400 hover:text-ink-900 ml-1 cursor-pointer">
+                    <i id="key-eye-icon" data-lucide="eye" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+            <button type="button" id="api-status-btn" onclick="verifyGeminiConnection()" title="Click to verify connection with Gemini 2.5 Flash"
+                class="flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-parchment-300 bg-parchment-100 hover:bg-parchment-200 font-mono text-xs text-ink-800 transition cursor-pointer shrink-0">
+                <span id="api-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 transition-colors"></span>
+                <span id="api-status-label" class="hidden md:inline">Verify Key</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main 3-Pane Archive Workspace -->
+    <main class="flex-1 flex overflow-hidden relative">
+
+        <!-- LEFT SIDEBAR: DOCUMENT UPLOAD & ARCHIVE CORPUS -->
+        <aside id="pane-sources" class="w-full lg:w-72 xl:w-80 bg-parchment-100 border-r border-parchment-300 flex flex-col shrink-0 h-full">
+            <div class="p-3 border-b border-parchment-300 bg-parchment-50/60 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="library" class="w-4 h-4 text-arxiv-red"></i>
+                    <h2 class="font-mono text-xs font-semibold uppercase tracking-wider text-ink-800">Research Corpus</h2>
+                </div>
+                <button onclick="toggleSelectAllSources()" class="font-mono text-[11px] text-arxiv-red hover:underline cursor-pointer">
+                    Toggle All
+                </button>
+            </div>
+
+            <!-- Multi-PDF Upload Dropzone -->
+            <div class="p-3 border-b border-parchment-300 bg-parchment-50/40">
+                <input type="file" id="pdf-file-input" accept=".pdf,application/pdf" multiple class="hidden" onchange="handlePdfFileUpload(event)">
+                <div id="pdf-dropzone" onclick="document.getElementById('pdf-file-input').click()"
+                    ondragover="event.preventDefault(); this.classList.add('border-arxiv-red', 'bg-arxiv-tint');"
+                    ondragleave="this.classList.remove('border-arxiv-red', 'bg-arxiv-tint');"
+                    ondrop="handlePdfDrop(event)"
+                    class="border-2 border-dashed border-parchment-400 hover:border-arxiv-red hover:bg-arxiv-tint/50 rounded-lg p-3 text-center transition cursor-pointer group">
+                    <div class="w-8 h-8 rounded-full bg-parchment-200 group-hover:bg-arxiv-red group-hover:text-white text-arxiv-red mx-auto flex items-center justify-center transition">
+                        <i data-lucide="file-up" class="w-4 h-4"></i>
+                    </div>
+                    <div class="font-serif font-bold text-sm text-ink-900 mt-1.5">
+                        Upload Research PDFs
+                    </div>
+                    <p class="font-mono text-[10px] text-ink-600 mt-0.5">
+                        Drop multiple PDFs or click to browse
+                    </p>
+                </div>
+                <div id="upload-progress-banner" class="hidden mt-2 px-2.5 py-1.5 rounded bg-parchment-200 border border-parchment-300 font-mono text-[11px] text-arxiv-red flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-arxiv-red animate-ping"></span>
+                    <span id="upload-progress-text">Extracting PDF text...</span>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="p-2.5 border-b border-parchment-300">
+                <div class="relative">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-ink-400 absolute left-2.5 top-2.5"></i>
+                    <input type="text" id="corpus-search" oninput="renderSources()" placeholder="Filter papers..."
+                        class="w-full bg-parchment-50 border border-parchment-300 rounded pl-8 pr-3 py-1.5 text-xs font-mono text-ink-900 placeholder:text-ink-400 focus:outline-none focus:border-arxiv-red">
+                </div>
+            </div>
+
+            <!-- Source Cards List -->
+            <div id="sources-list" class="flex-1 overflow-y-auto p-2.5 space-y-2">
+                <!-- Populated dynamically via JS -->
+            </div>
+
+            <!-- Corpus Footer Status -->
+            <div class="p-2.5 border-t border-parchment-300 bg-parchment-200/60 font-mono text-[11px] text-ink-600 flex items-center justify-between gap-2">
+                <span id="active-sources-indicator">3 of 3 active in chat</span>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportArchiveData()" title="Export all papers & chat as JSON" class="text-ink-800 hover:text-arxiv-red underline cursor-pointer">
+                        Export
+                    </button>
+                    <button onclick="document.getElementById('import-json-input').click()" title="Restore saved JSON data" class="text-ink-800 hover:text-arxiv-red underline cursor-pointer">
+                        Restore
+                    </button>
+                    <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" onchange="importArchiveData(event)">
+                </div>
+            </div>
+        </aside>
+
+        <!-- CENTER PANE: PDF & RESEARCH MANUSCRIPT VIEWER -->
+        <section id="pane-viewer" class="hidden lg:flex flex-1 flex-col bg-parchment-200/70 paper-texture h-full min-w-0">
+            <!-- Viewer Toolbar -->
+            <div class="px-4 py-2.5 bg-parchment-50 border-b border-parchment-300 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-arxiv-tint text-arxiv-red border border-arxiv-red/20 font-semibold shrink-0" id="viewer-badge-id">
+                        arXiv:1706.03762
+                    </span>
+                    <h2 id="viewer-header-title" class="font-serif font-bold text-base text-ink-900 truncate">
+                        Attention Is All You Need
+                    </h2>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="copyBibtexCitation()" title="Copy BibTeX Citation" class="px-2.5 py-1 rounded font-mono text-[11px] bg-parchment-100 hover:bg-parchment-200 text-ink-800 border border-parchment-300 font-medium cursor-pointer flex items-center gap-1">
+                        <i data-lucide="quote" class="w-3 h-3 text-arxiv-red"></i>
+                        <span class="hidden sm:inline">BibTeX</span>
+                    </button>
+                    <button id="btn-mode-pdf" onclick="setViewerMode('pdf')" class="px-2.5 py-1 rounded font-mono text-[11px] bg-arxiv-red text-white font-medium cursor-pointer hidden">
+                        PDF View
+                    </button>
+                    <button id="btn-mode-text" onclick="setViewerMode('text')" class="px-2.5 py-1 rounded font-mono text-[11px] bg-parchment-200 text-ink-800 border border-parchment-300 font-medium cursor-pointer">
+                        Archival Text
+                    </button>
+                </div>
+            </div>
+
+            <!-- Viewer Body -->
+            <div id="viewer-content-area" class="flex-1 overflow-y-auto flex flex-col">
+                <!-- Native PDF Embed Container (shown when an uploaded PDF is active) -->
+                <div id="pdf-embed-wrapper" class="hidden flex-1 w-full h-full flex flex-col relative">
+                    <object id="pdf-object" type="application/pdf" class="w-full h-full flex-1 bg-ink-800">
+                        <div class="p-8 text-center bg-parchment-50 m-auto rounded-lg border border-parchment-300 max-w-md">
+                            <p class="font-serif text-base text-ink-900 font-bold">Embedded PDF Preview Unavailable</p>
+                            <p class="font-sans text-xs text-ink-600 mt-1">Your browser blocked inline PDF rendering. You can still view the extracted text or open the PDF in a new tab.</p>
+                            <div class="mt-3 flex justify-center gap-2">
+                                <a id="pdf-external-link" href="#" target="_blank" class="px-3 py-1.5 rounded bg-arxiv-red text-white font-mono text-xs">Open PDF Tab</a>
+                                <button onclick="setViewerMode('text')" class="px-3 py-1.5 rounded bg-parchment-200 text-ink-900 font-mono text-xs cursor-pointer">View Extracted Text</button>
+                            </div>
+                        </div>
+                    </object>
+                </div>
+
+                <!-- Archival Manuscript Reader Container (shown for pre-loaded arXiv papers or extracted text view) -->
+                <div id="manuscript-reader-wrapper" class="p-4 sm:p-8 max-w-3xl mx-auto w-full">
+                    <article class="bg-parchment-50 border border-parchment-300 rounded-lg p-6 sm:p-8 shadow-sm">
+                        <div class="border-b border-parchment-300 pb-4 mb-5">
+                            <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-arxiv-red font-semibold">
+                                <span id="reader-arxiv-id">arXiv:1706.03762 [cs.CL]</span>
+                                <span id="reader-date" class="text-ink-600 font-normal">Indexed: 12 Jun 2017</span>
+                            </div>
+                            <h1 id="reader-title" class="font-serif text-2xl sm:text-3xl font-bold text-ink-900 mt-2 leading-tight">
+                                Attention Is All You Need
+                            </h1>
+                            <p id="reader-authors" class="font-serif italic text-sm text-ink-600 mt-2">
+                                Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit...
+                            </p>
+                        </div>
+
+                        <div class="bg-parchment-100 border-l-4 border-arxiv-red p-4 rounded-r mb-6">
+                            <div class="font-mono text-[11px] uppercase tracking-wider text-ink-600 font-semibold mb-1.5">Abstract</div>
+                            <p id="reader-abstract" class="font-serif text-base text-ink-800 leading-relaxed"></p>
+                        </div>
+
+                        <div>
+                            <div class="font-mono text-[11px] uppercase tracking-wider text-ink-600 font-semibold mb-2">
+                                Extracted Manuscript & Key Findings
+                            </div>
+                            <div id="reader-full-text" class="font-serif text-base text-ink-900 leading-relaxed whitespace-pre-line space-y-3"></div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT SIDEBAR: MULTI-DOCUMENT GEMINI 2.5 FLASH CHATBOT -->
+        <aside id="pane-chat" class="hidden lg:flex w-full lg:w-96 xl:w-[430px] bg-parchment-50 border-l border-parchment-300 flex-col shrink-0 h-full">
+            <div class="p-3 border-b border-parchment-300 bg-parchment-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="message-square-text" class="w-4 h-4 text-arxiv-red"></i>
+                    <h2 class="font-mono text-xs font-semibold uppercase tracking-wider text-ink-800">Research Assistant</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-parchment-200 text-ink-600 border border-parchment-300">
+                        gemini-2.5-flash
+                    </span>
+                    <button onclick="clearChat()" title="Clear Conversation" class="font-mono text-[11px] text-ink-600 hover:text-arxiv-red cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Messages Feed -->
+            <div id="chat-feed" class="flex-1 overflow-y-auto p-3.5 space-y-4 paper-texture">
+                <!-- Welcome Card -->
+                <div class="bg-parchment-100 border border-parchment-300 rounded-lg p-4 shadow-2xs">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-arxiv-red font-semibold">
+                        Heba LLM • Multi-Paper Inquiry
+                    </div>
+                    <h3 class="font-serif text-lg font-bold text-ink-900 mt-1">
+                        Converse with your uploaded papers
+                    </h3>
+                    <p class="font-sans text-xs text-ink-800 leading-relaxed mt-1.5">
+                        Enter your Gemini API key in the top-right bar, upload multiple research PDFs in the left sidebar, inspect them in the center viewer, and ask questions here.
+                    </p>
+                    <div class="mt-3 space-y-1.5">
+                        <button onclick="sendSuggestedPrompt('Compare the core methodologies and key contributions across all selected research papers.')"
+                            class="w-full text-left text-xs font-mono bg-parchment-50 hover:bg-arxiv-tint hover:border-arxiv-red/40 text-ink-800 border border-parchment-300 rounded px-2.5 py-1.5 transition cursor-pointer">
+                            → Compare methodologies across selected papers
+                        </button>
+                        <button onclick="sendSuggestedPrompt('Summarize the main findings, equations, and limitations of the currently viewed document.')"
+                            class="w-full text-left text-xs font-mono bg-parchment-50 hover:bg-arxiv-tint hover:border-arxiv-red/40 text-ink-800 border border-parchment-300 rounded px-2.5 py-1.5 transition cursor-pointer">
+                            → Summarize findings & limitations of current paper
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Input Dock -->
+            <div class="p-3 bg-parchment-100 border-t border-parchment-300 shrink-0">
+                <form onsubmit="handleChatSubmit(event)">
+                    <div class="relative flex items-end bg-parchment-50 border border-parchment-400 focus-within:border-arxiv-red rounded-lg shadow-2xs transition">
+                        <textarea id="chat-input" rows="2" placeholder="Ask across your selected research papers..."
+                            onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); handleChatSubmit(event); }"
+                            class="w-full bg-transparent px-3 py-2 text-xs sm:text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none resize-none font-sans"></textarea>
+                        <button type="submit" id="send-btn" class="m-1.5 px-3 py-1.5 rounded bg-arxiv-red hover:bg-arxiv-darkred text-white font-mono text-xs font-medium flex items-center gap-1 transition shrink-0 cursor-pointer">
+                            <span>Ask</span>
+                            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between mt-1.5 px-0.5 font-mono text-[10px] text-ink-600">
+                        <span id="chat-context-badge">3 papers in active context</span>
+                        <span>Click [ID] badges to view paper</span>
+                    </div>
+                </form>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Custom Toast Notification Banner -->
+    <div id="toast-banner" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-ink-900 text-parchment-50 font-mono text-xs px-4 py-2.5 rounded shadow-lg border border-parchment-400 transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+        <span class="text-arxiv-red">●</span>
+        <span id="toast-message">Notification</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & GEMINI 2.5 FLASH CONFIGURATION
+        // ==========================================
+        const DEFAULT_MODEL = "gemini-2.5-flash";
+        let userApiKey = "";
+        let isApiConnected = false;
+        const messageStore = new Map();
+
+        const DEFAULT_CORPUS = [
+            {
+                id: "IP-SA-01",
+                category: "IP.Law",
+                date: "2024",
+                title: "Trademark System in Saudi Arabia",
+                authors: "Hibatullah Alsharari",
+                selected: true,
+                pdfUrl: null,
+                pdfBase64: null,
+                pageCount: 29,
+                abstract: "A comprehensive legal study and regulatory breakdown of the Trademark System in the Kingdom of Saudi Arabia and its Executive Regulations, covering general provisions, registration procedures before the Ministry of Commerce, opposition and appeals before the Board of Grievances, 10-year protection terms, renewal, cancellation, licensing, collective marks, fees, and criminal/civil penalties.",
+                content: `[Page 1]
+Author: Hibatullah Alsharari | Course: TM Class
+Chapter One: General Provisions (Articles 1–2)
+- Article 1 defines a trademark as any distinctive sign (names, signatures, words, letters, numbers, drawings, symbols, seals, reliefs) valid for distinguishing industrial, commercial, agricultural, or service offerings.
+- Article 2 enumerates non-registrable marks: descriptive signs devoid of distinctiveness, religious symbols, signs contrary to public order or morals, official state/international emblems without authorization, misleading geographical names, unauthorized personal portraits/names, well-known marks whose use harms the owner, and confusingly similar prior registered marks.
+
+[Page 3]
+Chapter Two: Registration Procedures & Publication (Articles 3–19)
+- Registration applications are filed with the competent department of the Ministry of Commerce ("Trademark Register") per class (Nice International Classification, 45 classes: 1–34 products, 35–45 services).
+- Priority right within 6 months of an earlier filing in a convention/reciprocal state (Article 9).
+
+[Page 4]
+- Examination decision within 60 days; 90 days to fulfill requested amendments; appeals within 60 days to the Minister of Commerce and 30 days thereafter to the Board of Grievances.
+- Upon acceptance and publication in the Official Gazette, any interested party may file an opposition before the Board of Grievances within 90 days (Article 15).
+
+[Page 6]
+Chapter Three & Four: Effect, Duration, Renewal & Cancellation (Articles 20–28)
+- Protection lasts 10 years from the filing date and is renewable during the final year and a 6-month grace period without re-examination (Articles 22–24).
+- Cancellation may be requested before the Board of Grievances if unused for 5 consecutive years without legitimate excuse, or if registered via fraud or contrary to public order (Article 25). Deleted marks cannot be re-registered by others for 3 years (Article 27).
+
+[Page 7]
+Chapters Five to Seven: Assignment, Pledge & Licensing (Articles 29–40)
+- Ownership transfers, mortgages, and written/authenticated license contracts take effect against third parties only upon recording in the Trademark Register and publication (Articles 32, 35). Collective trademarks require ministerial authorization (Article 38).
+
+[Page 9]
+Chapters Eight to Ten: Fees, Offenses & Penalties (Articles 41–58)
+- Official fees: 1,000 SAR for application/recordal actions; 3,000 SAR for registration/renewal per class (Article 41).
+
+[Page 10]
+- Counterfeiting or imitating registered marks carries up to 1 year imprisonment and/or a fine of 50,000 to 1,000,000 SAR (Article 43). Recidivism within 3 years doubles the maximum penalty plus premises closure (15 days to 6 months) and newspaper publication at the violator's expense (Articles 45–46).
+
+[Page 11]
+- Precautionary seizure orders may be obtained from the Board of Grievances upon posting security, followed by a substantive lawsuit within 10 days (Articles 49–50).`
+            },
+            {
+                id: "IP-CR-02",
+                category: "IP.Law",
+                date: "2024",
+                title: "Basic Principles of Copyright Law: Copyright Between Theory and Practice",
+                authors: "Hibatullah Alsharari",
+                selected: true,
+                pdfUrl: null,
+                pdfBase64: null,
+                pageCount: 16,
+                abstract: "An analytical examination of copyright law principles in theory and practice, tracing international treaties (Berne Convention 1886 and TRIPS), originality requirements across Anglo-Saxon and Civil Law jurisdictions, protected original and derivative works, exceptions (free and legitimate use), dual moral and financial author rights, protection terms, and civil/criminal enforcement.",
+                content: `[Page 1]
+Author: Hibatullah Alsharari | Course: IP Class
+1. International Framework & Nature of Protected Works
+- Traces copyright protection from the Berne Convention (1886)—built on automatic protection without formalities—to the TRIPS Agreement.
+
+[Page 2]
+- Distinguishes between Anglo-Saxon systems (requiring fixation and independent creation) and Civil Law systems (requiring the imprint of the author's personality).
+- Core rule: Copyright protects the concrete expression of an idea, never the abstract idea itself.
+
+[Page 4]
+2. Categories of Protected Works & Exceptions
+- Original works: literary/scientific works (books, lectures, speeches), artistic works (drawing, sculpture, architecture, maps), and modern digital works (computer programs and databases).
+- Derivative works: translations, adaptations, and compilations, protected without prejudice to the original author's rights.
+
+[Page 5]
+- Exceptions: Free use (criticism, news reporting, teaching with proper attribution) and Legitimate/Fair use evaluated by commercial purpose, nature of work, portion used, and market impact, alongside statutory translation/reproduction licenses.
+
+[Page 7]
+3. Dual Rights of the Author (Moral & Financial)
+- Moral (Literary) Rights: Permanent, inalienable, and imprescriptible—comprising the right of paternity/attribution, right of first publication, right of withdrawal for serious reasons (with fair compensation), and right of integrity against distortion.
+
+[Page 9]
+- Financial Rights: Exclusive and temporary monopoly exploited via publishing contracts (reciprocal, mixed civil/commercial, formal), public performance/communication to the public, and the resale royalty right (droit de suite / right of trace) for original art auctions.
+
+[Page 13]
+4. Duration & Enforcement Remedies
+- Financial protection spans the author's life plus 50 to 70 years post-mortem (calculated from January 1 of the following year), after which works enter the public domain.
+
+[Page 15]
+- Remedies combine preventive customs/interim seizures, civil damages and destruction of infringing copies, and penal fines/imprisonment for commercial piracy.`
+            },
+            {
+                id: "IP-SM-03",
+                category: "IP.Digital",
+                date: "2024",
+                title: "Intellectual Property in Social Networking Sites (Twitter & Instagram)",
+                authors: "Hibatullah Alsharari",
+                selected: true,
+                pdfUrl: null,
+                pdfBase64: null,
+                pageCount: 23,
+                abstract: "A legal investigation into intellectual property protection on social media platforms—specifically Twitter (tweets) and Instagram (photographs)—examining Islamic jurisprudence perspectives, the mixed legal nature of IP, WIPO Internet Treaties (1996), originality criteria under Saudi Copyright Law, pseudonymous authorship, and privacy/image rights of photographed individuals.",
+                content: `[Page 1]
+Author: Hibatullah Alsharari | Final Paper for IP Class
+1. Conceptual Foundations & Islamic Jurisprudence
+- Reviews the historical rise of intellectual rights through the Agricultural, Industrial, and Information Revolutions, noting that modern national wealth is measured by intellectual property assets rather than raw materials alone.
+
+[Page 2]
+- Islamic jurisprudence upholds intellectual rights based on fairness, justice, and public interest (maslaha) to incentivize research and innovation.
+
+[Page 6]
+- Classifies IP as a third category of financial rights (distinct from personal and in-kind rights) belonging to Mixed Law (combining civil, commercial, administrative, and criminal rules), updated digitally via the 1996 WIPO Copyright Treaty (WCT) and WPPT.
+
+[Page 9]
+2. Copyright Protection of Tweets on Twitter
+- Under Article 1 and Article 2 of the Saudi Copyright Protection Law, a tweet qualifies as a protected literary/scientific/artistic work if it satisfies four cumulative conditions: (1) originality/innovation in thought and expression, (2) protection of expression rather than raw ideas, (3) independence from literary quality or commercial/cultural purpose, and (4) concrete manifestation outside the author's mind.
+
+[Page 11]
+- Analyzes pseudonymous and anonymous tweets under Article 5 and Article 19: protection runs 50 years from first publication unless the author reveals their identity, whereupon protection extends to life + 50 years.
+
+[Page 18]
+3. Copyright & Portrait Rights on Instagram
+- Photographs qualify as protected artistic works whenever human creative choices (framing, lighting, timing, subject selection) are present, contrasting with purely automated captures. Under Article 19 of the Saudi Copyright Law, photographic financial rights last 25 years from first publication.
+
+[Page 20]
+- Photos of People: While the photographer holds copyright over the image, publishing a person's portrait on Instagram without prior or subsequent consent violates personality/privacy rights—especially if accompanied by ridicule or entered into commercial contests—entitling the subject to sue for damages, except in public events, public figures/officials, or official law-enforcement notices.
+
+[Page 22]
+4. Key Recommendations
+- Enact clearer statutory provisions governing social media content, promote public legal awareness, provide certified Arabic translations of social network Terms of Service, and encourage academic research competitions in digital IP law.`
+            },
+            {
+                id: "1706.03762",
+                category: "cs.CL",
+                date: "12 Jun 2017",
+                title: "Attention Is All You Need",
+                authors: "Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz Kaiser, Illia Polosukhin",
+                selected: false,
+                pdfUrl: null,
+                pdfBase64: null,
+                pageCount: 15,
+                abstract: "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.",
+                content: `[Page 1]
+1. Introduction & Architecture
+The Transformer follows an encoder-decoder structure using stacked self-attention and point-wise, fully connected layers. Both the encoder and decoder are composed of a stack of N = 6 identical layers.
+
+[Page 4]
+2. Scaled Dot-Product & Multi-Head Attention
+Attention is computed as: Attention(Q, K, V) = softmax((Q K^T) / sqrt(d_k)) V. Scaling by 1/sqrt(d_k) prevents large dot products from pushing the softmax function into regions with extremely small gradients. Multi-head attention (h = 8 parallel attention layers) allows the model to jointly attend to information from different representation subspaces at different positions.
+
+[Page 6]
+3. Computational Complexity
+Self-attention layers connect all positions with a constant number of sequentially executed operations O(1), making them significantly faster to parallelize than recurrent layers.
+
+[Page 8]
+4. Empirical Results
+On the WMT 2014 English-to-German translation task, the big Transformer model achieves 28.4 BLEU, outperforming all previously reported models including ensembles by over 2.0 BLEU. On English-to-French, it achieves 41.8 BLEU after training for 3.5 days on eight P100 GPUs.`
+            }
+        ];
+
+        function loadSavedCorpus() {
+            try {
+                const saved = localStorage.getItem('heba_llm_corpus_v2');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        return parsed.map(item => ({
+                            ...item,
+                            pdfUrl: item.pdfBase64 ? base64ToPdfBlobUrl(item.pdfBase64) : null
+                        }));
+                    }
+                }
+            } catch (e) {
+                console.warn("Could not load saved corpus:", e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_CORPUS));
+        }
+
+        function saveCorpusToStorage() {
+            try {
+                const serializable = corpus.map(({ pdfUrl, pdfBase64, ...rest }) => rest);
+                localStorage.setItem('heba_llm_corpus_v2', JSON.stringify(serializable));
+            } catch (e) {
+                console.warn("Storage quota exceeded when saving corpus:", e);
+            }
+        }
+
+        let corpus = loadSavedCorpus();
+        let activeViewerPaperId = corpus[0].id;
+        let viewerMode = 'text';
+        let chatHistory = [];
+
+        // ==========================================
+        // 2. INITIALIZATION & API KEY MANAGEMENT
+        // ==========================================
+        let resolvedApiEndpoint = null;
+
+        function isValidKeyFormat(key) {
+            return typeof key === 'string' && key.length >= 20 && (key.startsWith('AQ.Ab') || key.startsWith('AIza'));
+        }
+
+        function getCandidateEndpoints(key) {
+            const encoded = encodeURIComponent(key.trim());
+            const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${DEFAULT_MODEL}:generateContent?key=${encoded}`;
+            const aiStudioUrl = `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_MODEL}:generateContent?key=${encoded}`;
+            return key.startsWith('AQ.Ab') ? [vertexUrl, aiStudioUrl] : [aiStudioUrl, vertexUrl];
+        }
+
+        function buildGeminiHeaders() {
+            return {
+                'Content-Type': 'application/json'
+            };
+        }
+
+        async function callGeminiWithAutoEndpoint(key, payloadObj) {
+            const candidates = resolvedApiEndpoint ? [resolvedApiEndpoint] : getCandidateEndpoints(key);
+            let lastError = null;
+
+            for (const url of candidates) {
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: buildGeminiHeaders(),
+                        body: JSON.stringify(payloadObj)
+                    });
+                    if (!res.ok) {
+                        const errData = await res.json().catch(() => ({}));
+                        const msg = errData?.error?.message || `HTTP ${res.status}`;
+                        throw new Error(msg);
+                    }
+                    resolvedApiEndpoint = url;
+                    return await res.json();
+                } catch (err) {
+                    lastError = err;
+                    resolvedApiEndpoint = null;
+                }
+            }
+            throw lastError || new Error("Unable to connect to Gemini 2.5 Flash.");
+        }
+
+        window.onload = () => {
+            lucide.createIcons();
+            const stored = (localStorage.getItem('heba_gemini_api_key') || "").trim();
+            if (isValidKeyFormat(stored)) {
+                document.getElementById('gemini-api-key-input').value = stored;
+                userApiKey = stored;
+                verifyGeminiConnection(true);
+            } else {
+                updateApiStatusIndicator('pending');
+            }
+            renderSources();
+            selectPaperForViewer(activeViewerPaperId);
+        };
+
+        function showToast(message) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-message').textContent = message;
+            banner.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                banner.classList.add('translate-y-20', 'opacity-0');
+            }, 3200);
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('gemini-api-key-input');
+            const icon = document.getElementById('key-eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        function handleApiKeyInput() {
+            const val = document.getElementById('gemini-api-key-input').value.trim();
+            userApiKey = val;
+            resolvedApiEndpoint = null;
+            localStorage.setItem('heba_gemini_api_key', val);
+            isApiConnected = false;
+            updateApiStatusIndicator('pending');
+        }
+
+        function updateApiStatusIndicator(state) {
+            const dot = document.getElementById('api-status-dot');
+            const label = document.getElementById('api-status-label');
+            const btn = document.getElementById('api-status-btn');
+
+            dot.classList.remove('bg-amber-500', 'bg-emerald-500', 'bg-red-600', 'animate-pulse', 'shadow-[0_0_8px_#10b981]');
+            btn.classList.remove('border-emerald-500/60', 'bg-emerald-50/70');
+
+            if (state === 'connected') {
+                dot.classList.add('bg-emerald-500', 'shadow-[0_0_8px_#10b981]');
+                btn.classList.add('border-emerald-500/60', 'bg-emerald-50/70');
+                label.textContent = 'Connected';
+            } else if (state === 'checking') {
+                dot.classList.add('bg-amber-500', 'animate-pulse');
+                label.textContent = 'Checking...';
+            } else if (state === 'error') {
+                dot.classList.add('bg-red-600');
+                label.textContent = 'Invalid Key';
+            } else {
+                dot.classList.add('bg-amber-500');
+                label.textContent = 'Verify Key';
+            }
+        }
+
+        async function verifyGeminiConnection(silent = false) {
+            const key = document.getElementById('gemini-api-key-input').value.trim();
+            userApiKey = key;
+            resolvedApiEndpoint = null;
+
+            if (!key) {
+                updateApiStatusIndicator('pending');
+                if (!silent) showToast("Please paste a valid Gemini API Key (AIza... or AQ.Ab...) first.");
+                return false;
+            }
+
+            updateApiStatusIndicator('checking');
+            try {
+                await callGeminiWithAutoEndpoint(key, {
+                    contents: [{ role: "user", parts: [{ text: "Reply with OK" }] }],
+                    generationConfig: { maxOutputTokens: 5 }
+                });
+
+                isApiConnected = true;
+                updateApiStatusIndicator('connected');
+                if (!silent) showToast(`Connected to ${DEFAULT_MODEL}!`);
+                return true;
+            } catch (err) {
+                isApiConnected = false;
+                updateApiStatusIndicator('error');
+                if (!silent) showToast(`API Error: ${err.message.slice(0, 85)}`);
+                return false;
+            }
+        }
+
+        // ==========================================
+        // 3. MOBILE / TABLET 3-PANE NAVIGATION
+        // ==========================================
+        function switchMobileTab(tab) {
+            const panes = ['sources', 'viewer', 'chat'];
+            panes.forEach(p => {
+                const el = document.getElementById(`pane-${p}`);
+                const btn = document.getElementById(`tab-btn-${p}`);
+                if (p === tab) {
+                    el.classList.remove('hidden');
+                    el.classList.add('flex');
+                    btn.classList.add('bg-parchment-50', 'text-arxiv-red', 'font-semibold', 'shadow-sm');
+                    btn.classList.remove('text-ink-600');
+                } else {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                    btn.classList.remove('bg-parchment-50', 'text-arxiv-red', 'font-semibold', 'shadow-sm');
+                    btn.classList.add('text-ink-600');
+                }
+            });
+        }
+
+        // ==========================================
+        // 4. LEFT SIDEBAR: MULTI-PDF UPLOAD & CORPUS
+        // ==========================================
+        function handlePdfDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('border-arxiv-red', 'bg-arxiv-tint');
+            if (e.dataTransfer?.files?.length) {
+                processUploadedFiles(e.dataTransfer.files);
+            }
+        }
+
+        function handlePdfFileUpload(e) {
+            if (e.target.files?.length) {
+                processUploadedFiles(e.target.files);
+                e.target.value = '';
+            }
+        }
+
+        async function processUploadedFiles(fileList) {
+            const files = Array.from(fileList).filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+            if (files.length === 0) {
+                showToast("Please select valid PDF research paper files.");
+                return;
+            }
+
+            const progressBanner = document.getElementById('upload-progress-banner');
+            const progressText = document.getElementById('upload-progress-text');
+            progressBanner.classList.remove('hidden');
+
+            let firstAddedId = null;
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                progressText.textContent = `Parsing (${i + 1}/${files.length}): ${file.name.slice(0, 22)}...`;
+
+                try {
+                    const pdfBlobUrl = URL.createObjectURL(file);
+                    const arrayBuffer = await file.arrayBuffer();
+                    const { fullText, pageCount } = await extractTextFromPdf(arrayBuffer.slice(0));
+
+                    let pdfBase64 = null;
+                    if (file.size <= 12 * 1024 * 1024) {
+                        pdfBase64 = arrayBufferToBase64(arrayBuffer);
+                    }
+
+                    const cleanTitle = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ');
+                    const arXivIdMatch = file.name.match(/(\d{4}\.\d{4,5})/);
+                    const docId = arXivIdMatch ? arXivIdMatch[1] : `PDF-${Math.floor(1000 + Math.random() * 9000)}`;
+
+                    const abstractSnippet = fullText.slice(0, 600).replace(/\s+/g, ' ').trim() || "Uploaded PDF manuscript indexed for multimodal & text synthesis.";
+
+                    corpus.unshift({
+                        id: docId,
+                        category: "PDF",
+                        date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+                        title: cleanTitle,
+                        authors: `Uploaded Manuscript (${pageCount} pages)`,
+                        selected: true,
+                        pdfUrl: pdfBlobUrl,
+                        pdfBase64: pdfBase64,
+                        pageCount: pageCount,
+                        abstract: abstractSnippet + (fullText.length > 600 ? "..." : ""),
+                        content: fullText || "Scanned or image-based PDF detected. Gemini 2.5 Flash will read this PDF directly using native document vision."
+                    });
+
+                    if (!firstAddedId) firstAddedId = docId;
+                } catch (err) {
+                    showToast(`Error parsing ${file.name}`);
+                }
+            }
+
+            progressBanner.classList.add('hidden');
+            saveCorpusToStorage();
+            renderSources();
+            if (firstAddedId) {
+                selectPaperForViewer(firstAddedId);
+            }
+            showToast(`Indexed ${files.length} research paper${files.length > 1 ? 's' : ''}.`);
+        }
+
+        function arrayBufferToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            const chunkSize = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunkSize) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+            }
+            return btoa(binary);
+        }
+
+        async function extractTextFromPdf(arrayBuffer) {
+            if (!window.pdfjsLib) {
+                return { fullText: "", pageCount: 1 };
+            }
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            const maxPages = Math.min(pdf.numPages, 60);
+            let extracted = [];
+
+            for (let p = 1; p <= maxPages; p++) {
+                const page = await pdf.getPage(p);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ');
+                if (pageText.trim()) {
+                    extracted.push(`[Page ${p}]\n${pageText}`);
+                }
+            }
+
+            return {
+                fullText: extracted.join('\n\n'),
+                pageCount: pdf.numPages
+            };
+        }
+
+        function renderSources() {
+            const container = document.getElementById('sources-list');
+            const filter = document.getElementById('corpus-search').value.toLowerCase();
+            container.innerHTML = '';
+
+            const filtered = corpus.filter(p =>
+                p.id.toLowerCase().includes(filter) ||
+                p.title.toLowerCase().includes(filter) ||
+                p.authors.toLowerCase().includes(filter) ||
+                p.category.toLowerCase().includes(filter)
+            );
+
+            filtered.forEach(paper => {
+                const isViewing = paper.id === activeViewerPaperId;
+                const card = document.createElement('div');
+                card.className = `p-2.5 rounded-lg border transition ${
+                    isViewing
+                        ? 'bg-parchment-50 border-arxiv-red shadow-xs ring-1 ring-arxiv-red/20'
+                        : paper.selected
+                            ? 'bg-parchment-50 border-parchment-300 hover:border-parchment-400'
+                            : 'bg-parchment-200/50 border-parchment-300 opacity-65'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" ${paper.selected ? 'checked' : ''} onchange="togglePaperSelection('${paper.id}')"
+                                title="Include in Gemini multi-document chat"
+                                class="accent-[#B31B1B] w-3.5 h-3.5 rounded cursor-pointer">
+                            <span class="font-mono text-[11px] font-semibold text-arxiv-red">${paper.pdfUrl ? paper.id : 'arXiv:' + paper.id}</span>
+                            <span class="font-mono text-[10px] px-1.5 py-0.2 bg-parchment-200 text-ink-600 rounded">${paper.category}</span>
+                        </label>
+                        <div class="flex items-center gap-1">
+                            <button onclick="selectPaperForViewer('${paper.id}')" title="Open in Center Viewer"
+                                class="p-1 rounded hover:bg-parchment-200 ${isViewing ? 'text-arxiv-red' : 'text-ink-600'} cursor-pointer">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="removePaper('${paper.id}')" title="Remove Paper"
+                                class="p-1 rounded hover:bg-parchment-200 text-ink-400 hover:text-arxiv-red cursor-pointer">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <h3 onclick="selectPaperForViewer('${paper.id}')" class="font-serif font-bold text-sm text-ink-900 mt-1.5 leading-snug hover:text-arxiv-red cursor-pointer">
+                        ${escapeHtml(paper.title)}
+                    </h3>
+                    <p class="font-sans text-[11px] text-ink-600 mt-1 truncate">
+                        ${escapeHtml(paper.authors)}
+                    </p>
+                `;
+                container.appendChild(card);
+            });
+
+            const activeCount = corpus.filter(p => p.selected).length;
+            document.getElementById('active-sources-indicator').textContent = `${activeCount} of ${corpus.length} active in chat`;
+            document.getElementById('header-paper-count').textContent = corpus.length;
+            const chatBadge = document.getElementById('chat-context-badge');
+            if (chatBadge) chatBadge.textContent = `${activeCount} paper${activeCount === 1 ? '' : 's'} in active context`;
+            lucide.createIcons();
+        }
+
+        function togglePaperSelection(id) {
+            const paper = corpus.find(p => p.id === id);
+            if (paper) {
+                paper.selected = !paper.selected;
+                saveCorpusToStorage();
+                renderSources();
+            }
+        }
+
+        function toggleSelectAllSources() {
+            const allSelected = corpus.every(p => p.selected);
+            corpus.forEach(p => p.selected = !allSelected);
+            saveCorpusToStorage();
+            renderSources();
+        }
+
+        function removePaper(id) {
+            if (corpus.length <= 1) {
+                showToast("At least one manuscript must remain in the corpus.");
+                return;
+            }
+            const target = corpus.find(p => p.id === id);
+            if (target?.pdfUrl) URL.revokeObjectURL(target.pdfUrl);
+            corpus = corpus.filter(p => p.id !== id);
+            if (activeViewerPaperId === id) {
+                activeViewerPaperId = corpus[0].id;
+            }
+            saveCorpusToStorage();
+            renderSources();
+            selectPaperForViewer(activeViewerPaperId);
+            showToast(`Removed ${id} from corpus.`);
+        }
+
+        // ==========================================
+        // 5. CENTER PANE: PDF & MANUSCRIPT VIEWER
+        // ==========================================
+        function selectPaperForViewer(id) {
+            const paper = corpus.find(p => p.id === id);
+            if (!paper) return;
+            activeViewerPaperId = id;
+
+            document.getElementById('viewer-badge-id').textContent = paper.pdfUrl ? paper.id : `arXiv:${paper.id}`;
+            document.getElementById('viewer-header-title').textContent = paper.title;
+
+            document.getElementById('reader-arxiv-id').textContent = `${paper.pdfUrl ? paper.id : 'arXiv:' + paper.id} [${paper.category}]`;
+            document.getElementById('reader-date').textContent = `Indexed: ${paper.date}`;
+            document.getElementById('reader-title').textContent = paper.title;
+            document.getElementById('reader-authors').textContent = paper.authors;
+            document.getElementById('reader-abstract').textContent = paper.abstract;
+            document.getElementById('reader-full-text').textContent = paper.content;
+
+            const btnPdf = document.getElementById('btn-mode-pdf');
+            if (paper.pdfUrl) {
+                btnPdf.classList.remove('hidden');
+                document.getElementById('pdf-object').data = paper.pdfUrl;
+                document.getElementById('pdf-external-link').href = paper.pdfUrl;
+                setViewerMode('pdf');
+            } else {
+                btnPdf.classList.add('hidden');
+                setViewerMode('text');
+            }
+
+            renderSources();
+
+            if (window.innerWidth < 1024) {
+                switchMobileTab('viewer');
+            }
+        }
+
+        function copyBibtexCitation() {
+            const paper = corpus.find(p => p.id === activeViewerPaperId);
+            if (!paper) return;
+            const yearMatch = paper.date.match(/\d{4}/);
+            const year = yearMatch ? yearMatch[0] : new Date().getFullYear();
+            const firstAuthorLast = (paper.authors.split(',')[0].trim().split(' ').pop() || 'author').toLowerCase().replace(/[^a-z]/g, '');
+            const bibtex = `@article{${firstAuthorLast}${year}_${paper.id.replace(/[^a-zA-Z0-9]/g, '')},
+  title={${paper.title}},
+  author={${paper.authors}},
+  journal={arXiv preprint arXiv:${paper.id}},
+  year={${year}}
+}`;
+            copyTextToClipboard(bibtex, "BibTeX citation copied to clipboard.");
+        }
+
+        function buildMultiDocParts(query) {
+            const active = corpus.filter(p => p.selected);
+            const parts = [];
+            let textContext = active.length > 0
+                ? `ACTIVE RESEARCH CORPUS (${active.length} SELECTED PAPERS WITH PAGE MARKERS):\n\n`
+                : `ACTIVE RESEARCH CORPUS: (No documents are currently selected by the user.)\n\n`;
+
+            active.forEach(p => {
+                const hasRichText = p.content && p.content.length > 200 && !p.content.startsWith("Scanned or image-based PDF");
+                if (hasRichText) {
+                    const clippedContent = p.content.slice(0, 35000);
+                    textContext += `=== DOCUMENT [${p.id}] ===\nTitle: ${p.title}\nAuthors: ${p.authors}\nCategory: ${p.category}\nAbstract: ${p.abstract}\nContent (with [Page X] markers):\n${clippedContent}\n========================================\n\n`;
+                } else if (p.pdfBase64) {
+                    textContext += `=== DOCUMENT [${p.id}] (Attached Native PDF - inspect page numbers directly) ===\nTitle: ${p.title}\n========================================\n\n`;
+                    parts.push({
+                        inlineData: {
+                            mimeType: "application/pdf",
+                            data: p.pdfBase64
+                        }
+                    });
+                } else {
+                    textContext += `=== DOCUMENT [${p.id}] ===\nTitle: ${p.title}\nAbstract: ${p.abstract}\nContent:\n${p.content}\n========================================\n\n`;
+                }
+            });
+
+            textContext += `USER QUERY:\n${query}`;
+            parts.unshift({ text: textContext });
+            return parts;
+        }
+
+        function setViewerMode(mode) {
+            viewerMode = mode;
+            const pdfWrap = document.getElementById('pdf-embed-wrapper');
+            const textWrap = document.getElementById('manuscript-reader-wrapper');
+            const btnPdf = document.getElementById('btn-mode-pdf');
+            const btnText = document.getElementById('btn-mode-text');
+
+            if (mode === 'pdf') {
+                pdfWrap.classList.remove('hidden');
+                textWrap.classList.add('hidden');
+                btnPdf.className = "px-2.5 py-1 rounded font-mono text-[11px] bg-arxiv-red text-white font-medium cursor-pointer";
+                btnText.className = "px-2.5 py-1 rounded font-mono text-[11px] bg-parchment-200 text-ink-800 border border-parchment-300 font-medium cursor-pointer";
+            } else {
+                pdfWrap.classList.add('hidden');
+                textWrap.classList.remove('hidden');
+                btnText.className = "px-2.5 py-1 rounded font-mono text-[11px] bg-arxiv-red text-white font-medium cursor-pointer";
+                btnPdf.className = "px-2.5 py-1 rounded font-mono text-[11px] bg-parchment-200 text-ink-800 border border-parchment-300 font-medium cursor-pointer";
+            }
+        }
+
+        // ==========================================
+        // 6. RIGHT SIDEBAR: MULTI-DOC GEMINI 2.5 FLASH CHAT
+        // ==========================================
+        function exportArchiveData() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                corpus: corpus.map(({ pdfUrl, ...rest }) => rest),
+                chatHistory
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `heba-llm-archive-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("All research papers & chat data exported.");
+        }
+
+        async function importArchiveData(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                const text = await file.text();
+                const parsed = JSON.parse(text);
+                if (Array.isArray(parsed.corpus) && parsed.corpus.length > 0) {
+                    corpus = parsed.corpus.map(item => ({
+                        ...item,
+                        pdfUrl: item.pdfBase64 ? base64ToPdfBlobUrl(item.pdfBase64) : null
+                    }));
+                    activeViewerPaperId = corpus[0].id;
+                    saveCorpusToStorage();
+                    renderSources();
+                    selectPaperForViewer(activeViewerPaperId);
+                    showToast(`Restored ${corpus.length} research papers successfully.`);
+                } else {
+                    showToast("No valid research corpus found in JSON file.");
+                }
+            } catch (err) {
+                showToast("Failed to restore data: Invalid JSON file.");
+            }
+            e.target.value = '';
+        }
+
+        function base64ToPdfBlobUrl(base64) {
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        }
+
+        async function fetchWithRetry(key, payloadObj, maxRetries = 2) {
+            let delay = 900;
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    return await callGeminiWithAutoEndpoint(key, payloadObj);
+                } catch (err) {
+                    if (attempt === maxRetries) throw err;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        function formatCitations(htmlText) {
+            // Supports formats like [IP-SA-01], [IP-SA-01, p. 3], [PDF-1234, Page 5], or [arXiv:1706.03762, p. 4]
+            return htmlText.replace(/\[(?:arXiv:)?([a-zA-Z0-9.\-]+)(?:\s*,\s*(?:p\.?|page|pages|pp\.?)\s*([0-9\-,\s]+))?\]/gi, (match, id, pagePart) => {
+                const found = corpus.find(p => p.id.toLowerCase() === id.toLowerCase());
+                if (found) {
+                    const pageLabel = pagePart ? ` • p. ${pagePart.trim()}` : '';
+                    return `<button type="button" onclick="selectPaperForViewer('${found.id}')" class="citation-pill" title="Open ${escapeHtml(found.title)}${pageLabel}">${found.id}${pageLabel}</button>`;
+                }
+                return match;
+            });
+        }
+
+        function sendSuggestedPrompt(text) {
+            document.getElementById('chat-input').value = text;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        function clearChat() {
+            chatHistory = [];
+            const feed = document.getElementById('chat-feed');
+            const welcomeCard = feed.firstElementChild;
+            feed.innerHTML = '';
+            feed.appendChild(welcomeCard);
+            showToast("Conversation cleared.");
+        }
+
+        async function handleChatSubmit(e) {
+            e.preventDefault();
+            const inputEl = document.getElementById('chat-input');
+            const query = inputEl.value.trim();
+            if (!query) return;
+
+            const activeKey = document.getElementById('gemini-api-key-input').value.trim();
+            if (!activeKey) {
+                showToast("Please enter your Gemini API Key in the top-right bar first.");
+                document.getElementById('gemini-api-key-input').focus();
+                return;
+            }
+
+            const activePapers = corpus.filter(p => p.selected);
+
+            inputEl.value = '';
+            appendUserMessage(query);
+            const loadingId = appendLoadingMessage();
+
+            const sampleId = activePapers[0]?.id || "IP-SA-01";
+            const systemPrompt = `You are Heba LLM, an intelligent Agentic Research Assistant modeled after NotebookLM.
+You operate with two distinct agentic modes depending on the user's intent:
+
+1. **MODE A — DOCUMENT-GROUNDED RESEARCH (When the query relates to the uploaded/selected research papers, laws, articles, or topics covered in the Active Research Corpus):**
+   - Answer accurately and thoroughly using the provided documents.
+   - **MANDATORY PAGE & SOURCE CITATION**: For every fact, legal article, or claim taken from a document, you MUST cite both the exact Document ID and the exact Page Number using the format \`[DOC_ID, p. X]\` (for example: \`[${sampleId}, p. 3]\` or \`[${sampleId}, p. 10]\`). Look closely at the \`[Page X]\` markers in the text (or page numbers in attached native PDFs) to identify the exact page where the information appears.
+   - When multiple papers are relevant, synthesize and compare them with page-level citations for each.
+
+2. **MODE B — GENERAL KNOWLEDGE AGENT (When the query is a general-world, historical, scientific, or everyday question NOT found in or unrelated to the uploaded documents—such as "Who was the first Prime Minister of India?"):**
+   - Do NOT refuse to answer or say "this is not in the documents."
+   - Answer the general question directly, accurately, and concisely using your broad world knowledge.
+   - Start or conclude briefly noting *(Answered via General Knowledge — not sourced from the uploaded documents)*.
+
+3. **LANGUAGE & FORMATTING**:
+   - Always respond in the exact same language as the user's query (English if asked in English, Arabic if asked in Arabic).
+   - Use clean, readable Markdown formatting.`;
+
+            const currentTurnParts = buildMultiDocParts(query);
+
+            const contentsPayload = [
+                ...chatHistory.slice(-6),
+                { role: "user", parts: currentTurnParts }
+            ];
+
+            try {
+                const result = await fetchWithRetry(activeKey, {
+                    contents: contentsPayload,
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                });
+
+                if (!isApiConnected) {
+                    isApiConnected = true;
+                    updateApiStatusIndicator('connected');
+                }
+
+                const responseText = result?.candidates?.[0]?.content?.parts?.[0]?.text || "No response received from Gemini 2.5 Flash.";
+                chatHistory.push({ role: "user", parts: [{ text: query }] });
+                chatHistory.push({ role: "model", parts: [{ text: responseText }] });
+
+                removeMessage(loadingId);
+                appendAssistantMessage(responseText);
+            } catch (err) {
+                isApiConnected = false;
+                updateApiStatusIndicator('error');
+                removeMessage(loadingId);
+                appendAssistantMessage(`**Connection Error:** Could not reach \`gemini-2.5-flash\` (${escapeHtml(err.message.slice(0, 100))}). Please verify your Gemini API key in the top-right bar and try again.`);
+            }
+        }
+
+        function appendUserMessage(text) {
+            const feed = document.getElementById('chat-feed');
+            const div = document.createElement('div');
+            div.className = "flex justify-end";
+            div.innerHTML = `
+                <div class="bg-ink-900 text-parchment-50 rounded-lg px-3.5 py-2.5 max-w-[88%] shadow-2xs">
+                    <div class="font-mono text-[10px] uppercase tracking-wider text-parchment-400 mb-0.5">Researcher</div>
+                    <div class="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap">${escapeHtml(text)}</div>
+                </div>
+            `;
+            feed.appendChild(div);
+            feed.scrollTop = feed.scrollHeight;
+        }
+
+        function appendLoadingMessage() {
+            const id = "msg-" + Date.now();
+            const feed = document.getElementById('chat-feed');
+            const div = document.createElement('div');
+            div.id = id;
+            div.innerHTML = `
+                <div class="bg-parchment-100 border border-parchment-300 rounded-lg p-3 shadow-2xs flex items-center gap-2.5">
+                    <div class="w-2 h-2 rounded-full bg-arxiv-red animate-ping shrink-0"></div>
+                    <span class="font-mono text-[11px] text-ink-600">Synthesizing across selected papers via gemini-2.5-flash...</span>
+                </div>
+            `;
+            feed.appendChild(div);
+            feed.scrollTop = feed.scrollHeight;
+            return id;
+        }
+
+        function removeMessage(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function appendAssistantMessage(markdownText) {
+            const feed = document.getElementById('chat-feed');
+            const div = document.createElement('div');
+            const parsedHtml = formatCitations(marked.parse(markdownText));
+            const msgId = "resp-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+            messageStore.set(msgId, markdownText);
+
+            div.innerHTML = `
+                <div class="bg-parchment-100 border border-parchment-300 rounded-lg p-3.5 shadow-2xs">
+                    <div class="flex items-center justify-between border-b border-parchment-200 pb-1.5 mb-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-4 h-4 rounded bg-arxiv-red text-white font-serif font-bold text-[10px] flex items-center justify-center">H</span>
+                            <span class="font-mono text-[11px] font-semibold text-ink-900">Heba LLM</span>
+                        </div>
+                        <button onclick="copyStoredMessage('${msgId}')" title="Copy Response"
+                            class="font-mono text-[10px] text-ink-600 hover:text-arxiv-red flex items-center gap-1 cursor-pointer">
+                            <i data-lucide="copy" class="w-3 h-3"></i>
+                        </button>
+                    </div>
+                    <div class="prose-archive text-xs sm:text-sm text-ink-900">
+                        ${parsedHtml}
+                    </div>
+                </div>
+            `;
+            feed.appendChild(div);
+            feed.scrollTop = feed.scrollHeight;
+            lucide.createIcons();
+        }
+
+        function copyStoredMessage(msgId) {
+            const text = messageStore.get(msgId);
+            if (text) copyTextToClipboard(text, "Response copied to clipboard.");
+        }
+
+        function copyTextToClipboard(text, toastMsg) {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast(toastMsg);
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+    </script>
+</body>
+</html>
